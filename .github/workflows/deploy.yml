@@ -1,4 +1,4 @@
-name: Deploy to EC2
+name: Deploy Preview to GitHub Pages
 
 on:
   push:
@@ -6,24 +6,28 @@ on:
       - main
 
 jobs:
-  deploy:
+  deploy-pages:
+    name: Deploy Preview to GitHub Pages
     runs-on: ubuntu-latest
-
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: "pages"
+      cancel-in-progress: true
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v3
-
-      - name: Set up SSH key
-        run: |
-          mkdir -p ~/.ssh
-          echo "${{ secrets.EC2_SSH_KEY }}" > ~/.ssh/id_rsa
-          chmod 600 ~/.ssh/id_rsa
-
-      - name: Deploy to EC2
-        run: |
-          ssh -o StrictHostKeyChecking=no ec2-user@${{ secrets.EC2_PUBLIC_IP }} \
-            "cd /var/www/html && \
-             sudo git pull origin main && \
-             sudo cp -r src/* . 2>/dev/null || true && \
-             sudo rm -rf src && \
-             sudo systemctl restart httpd"
+      - name: Checkout Code
+        uses: actions/checkout@v4
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: 'src'
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
