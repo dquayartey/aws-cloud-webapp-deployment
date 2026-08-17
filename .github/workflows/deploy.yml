@@ -1,4 +1,4 @@
-name: Deploy Preview to GitHub Pages
+name: Deploy Dynamic App to EC2 via AWS SSM
 
 on:
   push:
@@ -6,28 +6,26 @@ on:
       - main
 
 jobs:
-  deploy-pages:
-    name: Deploy Preview to GitHub Pages
+  deploy:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    concurrency:
-      group: "pages"
-      cancel-in-progress: true
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-      - name: Setup GitHub Pages
-        uses: actions/configure-pages@v5
-      - name: Upload Pages Artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: 'src'
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+    - name: Configure AWS Credentials
+      uses: aws-actions/configure-aws-credentials@v4
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-region: ${{ secrets.AWS_REGION }}
+
+    - name: Execute AWS SSM Run Command
+      run: |
+        aws ssm send-command \
+          --targets "Key=tag:App,Values=EmberrootRestaurant" \
+          --document-name "AWS-RunShellScript" \
+          --comment "Deploying latest application code from GitHub" \
+          --parameters 'commands=[
+            "cd /var/www/html",
+            "sudo git pull origin main",
+            "sudo systemctl restart apache2"
+          ]' \
+          --output text
